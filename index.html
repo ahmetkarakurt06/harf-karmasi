@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harf Karması</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap">
+<style>
+:root{--bg:#e6edf1;--ink:#12263a;--tile:#ffd23f;--edge:#c99a00;--ok:#1f7a5c;--bad:#b3261e;--card:#f7fafb;--line:#b9c7d1}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1b26;--ink:#e8eff4;--card:#17283a;--line:#2d4357;--edge:#8a6a00;--ok:#4fc79b;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:500 17px/1.5 "Bricolage Grotesque",system-ui,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:540px}
+h1{font-size:2.4rem;font-weight:800;margin:0 0 16px;letter-spacing:-.02em}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+input,button{font:inherit;color:inherit}
+input{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+button{padding:12px 18px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tiles{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin:22px 0}
+.tile{width:48px;height:56px;display:grid;place-items:center;background:var(--tile);color:#12263a;font-size:1.7rem;font-weight:800;border-radius:8px;box-shadow:0 5px 0 var(--edge)}
+.tile.fix{outline:2.5px solid var(--ok)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);width:100%;transition:width 1s linear}
+.msg{min-height:1.5em;font-weight:700;margin:10px 0}.ok{color:var(--ok)}.bad{color:var(--bad)}
+ol{margin:8px 0 0;padding-left:1.4em}li{padding:3px 0}
+li small{opacity:.7;margin-left:6px}.score{float:right;font-weight:700}
+.hidden{display:none}
+.stat{font-size:.95rem}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Harf Karması</h1>
+
+<section id="login" class="card">
+  <p>Karışık harflerden kelimeyi bul, level atla. Başlamak için bir kullanıcı adı yaz.</p>
+  <label for="u">Kullanıcı adı</label>
+  <input id="u" maxlength="20" autocomplete="username" style="margin:6px 0 12px">
+  <button id="go">Oyuna başla</button>
+  <p id="lmsg" class="msg bad"></p>
+</section>
+
+<section id="game" class="card hidden">
+  <div class="row stat"><b id="who"></b><span>Level <b id="lv">1</b> · Skor <b id="sc">0</b> · Kelime <b id="no">1</b>/<span id="tot">20</span> · Doğru <b id="ok">0</b>/<span id="need">15</span></span></div>
+  <div class="tiles" id="tiles" aria-live="polite"></div>
+  <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+  <form id="f" class="row" style="flex-wrap:nowrap;margin-top:16px">
+    <input id="a" autocomplete="off" autocapitalize="characters" aria-label="Cevabın">
+    <button>Gönder</button>
+    <button type="button" id="pas" class="alt">Pas</button>
+  </form>
+  <p id="gmsg" class="msg" aria-live="polite"></p>
+  <button id="next" class="hidden"></button>
+</section>
+
+<section class="card">
+  <div class="row"><b>İlk 10</b><button id="ref" class="alt" style="padding:6px 12px">Yenile</button></div>
+  <ol id="top"><li>Yükleniyor…</li></ol>
+</section>
+</main>
+
+<script>
+// setup.sql'i calistirdiktan sonra kendi ORDS adresinizi yazin (sonunda / olmadan):
+const API = "https://559559158db979.app.lhr.life/api";
+
+const WORDS = [...new Set(`ARI,AYI,BAL,DAĞ,DİŞ,DUT,GÖZ,GÜL,KUŞ,MUZ,NAR,SAÇ,TOP,YOL,ÇAY,ELMA,KEDİ,KAPI,KALE,MASA,KUZU,AYNA,YAZI,SAAT,KALP,GECE,KAYA,
+DENİZ,BULUT,KALEM,KİTAP,ÇİÇEK,ARABA,GÜNEŞ,ŞEKER,KÖPEK,BALIK,SOKAK,KÖPRÜ,ORMAN,NEHİR,BAHÇE,LİMON,ÇANTA,LAMBA,PERDE,DOLAP,KAZAK,ÇOCUK,TAVUK,PİLAV,KAHVE,SALÇA,BİBER,TURŞU,ÇORBA,MEYVE,ŞARKI,RESİM,MOTOR,KAĞIT,ÇİMEN,YILAN,AĞAÇ,HAVLU,KİRAZ,GİTAR,KEMAN,
+ZEYTİN,TAKVİM,PEYNİR,DEFTER,KARPUZ,YASTIK,MUTFAK,KOLTUK,TELEFON,GÖZLÜK,YILDIZ,PENCERE,ÖĞRENCİ,ŞEMSİYE,TRAMVAY,SİNEMA,BALKON,ASANSÖR,TİYATRO,HEYKEL,PİYANO,TAVŞAN,KAPLAN,ZÜRAFA,PAPAĞAN,KARINCA,KELEBEK,KURBAĞA,
+PORTAKAL,SANDALYE,MERDİVEN,BİSİKLET,AYAKKABI,DONDURMA,ÖĞRETMEN,MÜHENDİS,KÜTÜPHANE,BUZDOLABI,ÇAYDANLIK,MİKROFON,ELEKTRİK,HELİKOPTER,MÜZİSYEN,ÇOCUKLUK,YAĞMURLUK,FOTOĞRAF,GAZETECİ,HAVAALANI,YOLCULUK,
+BİLGİSAYAR,TELEVİZYON,KAPLUMBAĞA,ÜNİVERSİTE,ARKADAŞLIK`.split(/[,\s]+/))];
+
+const PER_LEVEL = 20, NEED_RATIO = 0.75; // 20 kelimenin en az 15'i dogru olmali
+const RANGES = [[3,4],[5,5],[6,7],[8,9],[8,30]]; // level 5 ve sonrasi son aralik
+const $ = id => document.getElementById(id);
+const up = s => s.toLocaleUpperCase("tr");
+let user, score, level, deck, idx, correct, missed, need, word, left, timer, busy;
+
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function pick(l){const [lo,hi]=RANGES[Math.min(l,RANGES.length)-1];return shuffle(WORDS.filter(w=>[...w].length>=lo&&[...w].length<=hi)).slice(0,PER_LEVEL)}
+function scramble(w){ // level 1-2: ilk harf yerinde kalir, sonrasi tamamen karisir
+  const c=[...w],fix=level<=2?1:0;let r;
+  do{r=[...c.slice(0,fix),...shuffle(c.slice(fix))]}while(r.join("")===w&&c.length-fix>1);
+  return r.map((ch,i)=>`<div class="tile${i<fix?" fix":""}">${ch}</div>`).join("");
+}
+async function api(path,body){
+  const r=await fetch(API+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+  if(!r.ok)throw r.status;return r.status===204?null:r.json();
+}
+const save=()=>api("/score",{username:user,score,lvl:level}).catch(()=>{});
+
+async function login(name){
+  $("lmsg").textContent="";
+  try{
+    user=(await api("/auth",{username:name})).username;
+    try{localStorage.setItem("hk_user",user)}catch(e){}
+    $("login").classList.add("hidden");$("game").classList.remove("hidden");$("who").textContent=user;
+    score=0;level=1;startLevel();
+  }catch(e){$("lmsg").textContent=e===400?"Kullanıcı adı en az 2 karakter olmalı.":"Sunucuya ulaşılamadı. API adresini kontrol et."}
+}
+$("go").onclick=()=>login($("u").value);
+$("u").onkeydown=e=>{if(e.key==="Enter")login($("u").value)};
+try{const s=localStorage.getItem("hk_user");if(s)$("u").value=s}catch(e){}
+
+function startLevel(){
+  deck=pick(level);idx=0;correct=0;missed=0;need=Math.ceil(deck.length*NEED_RATIO);
+  $("tot").textContent=deck.length;$("need").textContent=need;$("lv").textContent=level;
+  $("next").classList.add("hidden");nextWord();
+}
+function nextWord(){
+  if(idx>=deck.length||missed>deck.length-need)return endLevel();
+  word=deck[idx];busy=false;
+  $("tiles").innerHTML=scramble(word);$("a").value="";$("a").disabled=false;$("a").focus();
+  $("gmsg").textContent="";$("sc").textContent=score;$("ok").textContent=correct;$("no").textContent=idx+1;
+  left=Math.max(15,34-3*level);const total=left;clearInterval(timer);
+  const draw=()=>$("bar").style.width=(left/total*100)+"%";draw();
+  timer=setInterval(()=>{left--;draw();if(left<=0)resolve(false,"Süre doldu! Cevap: "+word)},1000);
+}
+function resolve(ok,text){
+  if(busy)return;busy=true;clearInterval(timer);$("a").disabled=true;idx++;
+  if(ok){correct++;const p=10*level+left;score+=p;text="Doğru! +"+p}else missed++;
+  $("sc").textContent=score;$("ok").textContent=correct;
+  $("gmsg").className="msg "+(ok?"ok":"bad");$("gmsg").textContent=text;
+  setTimeout(nextWord,ok?800:1600);
+}
+$("f").onsubmit=e=>{
+  e.preventDefault();if(busy)return;
+  if(up($("a").value.trim())===word)resolve(true);
+  else{$("gmsg").className="msg bad";$("gmsg").textContent="Yanlış, tekrar dene.";$("a").select()}
+};
+$("pas").onclick=()=>resolve(false,"Pas geçildi. Cevap: "+word);
+
+function endLevel(){
+  clearInterval(timer);$("a").disabled=true;
+  const pass=correct>=need,b=$("next");
+  if(pass){
+    const bonus=50*level;score+=bonus;$("sc").textContent=score;
+    $("gmsg").className="msg ok";$("gmsg").textContent=`Level ${level} tamam! ${correct}/${deck.length} doğru, bonus +${bonus}.`;
+    level++;save();b.textContent="Level "+level+"'e geç";b.onclick=startLevel;
+  }else{
+    $("gmsg").className="msg bad";$("gmsg").textContent=`Oyun bitti. Level ${level}, ${correct} doğru (en az ${need} gerekiyordu). Skorun: ${score}`;
+    save().then(loadTop);b.textContent="Yeniden oyna";b.onclick=()=>{score=0;level=1;startLevel()};
+  }
+  b.classList.remove("hidden");b.focus();
+  if(pass)loadTop();
+}
+
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function loadTop(){
+  try{
+    const d=await api("/top");
+    $("top").innerHTML=d.items.length?d.items.map(i=>`<li>${esc(i.username)}<small>Level ${i.best_level}</small><span class="score">${i.best_score}</span></li>`).join(""):"<li>Henüz skor yok.</li>";
+  }catch(e){$("top").innerHTML="<li>Liste yüklenemedi.</li>"}
+}
+$("ref").onclick=loadTop;loadTop();
+</script>
+</body>
+</html>
